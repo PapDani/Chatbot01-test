@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chatbot Tesztelő</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; height: 100vh; display: flex; flex-direction: column; }
+  
+  /* Password gate */
+  #gate { display: flex; align-items: center; justify-content: center; height: 100vh; }
+  #gate form { background: #1e293b; padding: 2rem; border-radius: 12px; display: flex; flex-direction: column; gap: 1rem; min-width: 300px; }
+  #gate h2 { font-size: 1.25rem; text-align: center; }
+  #gate input { padding: 0.6rem 0.8rem; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; font-size: 1rem; }
+  #gate button { padding: 0.6rem; border-radius: 8px; border: none; background: #3b82f6; color: white; font-weight: 600; cursor: pointer; font-size: 1rem; }
+  #gate button:hover { background: #2563eb; }
+  #gate .error { color: #f87171; font-size: 0.85rem; text-align: center; display: none; }
+
+  /* Main UI */
+  #app { display: none; flex-direction: column; height: 100vh; }
+  .toolbar { padding: 0.75rem 1rem; background: #1e293b; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; border-bottom: 1px solid #334155; }
+  .toolbar label { font-size: 0.8rem; color: #94a3b8; white-space: nowrap; }
+  .toolbar input { flex: 1; min-width: 200px; padding: 0.5rem 0.75rem; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; font-size: 0.9rem; }
+  .toolbar button { padding: 0.5rem 0.75rem; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; cursor: pointer; font-size: 0.8rem; white-space: nowrap; }
+  .toolbar button:hover { background: #334155; }
+  .toolbar button.active { background: #3b82f6; border-color: #3b82f6; color: white; }
+  .toolbar .go { background: #3b82f6; border-color: #3b82f6; color: white; font-weight: 600; }
+  .toolbar .go:hover { background: #2563eb; }
+  
+  .presets { padding: 0.5rem 1rem; background: #1e293b; display: flex; gap: 0.4rem; flex-wrap: wrap; border-bottom: 1px solid #334155; }
+  .presets button { padding: 0.35rem 0.6rem; border-radius: 6px; border: 1px solid #475569; background: transparent; color: #94a3b8; cursor: pointer; font-size: 0.75rem; }
+  .presets button:hover { background: #334155; color: #e2e8f0; }
+
+  .widget-frame { flex: 1; border: none; width: 100%; }
+  
+  .status { padding: 0.4rem 1rem; background: #1e293b; border-top: 1px solid #334155; font-size: 0.75rem; color: #64748b; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+
+<!-- ============ PASSWORD GATE ============ -->
+<div id="gate">
+  <form onsubmit="return checkPassword()">
+    <h2>🔒 Chatbot Tesztelő</h2>
+    <input type="password" id="pwInput" placeholder="Jelszó" autofocus>
+    <button type="submit">Belépés</button>
+    <div class="error" id="pwError">Hibás jelszó</div>
+  </form>
+</div>
+
+<!-- ============ MAIN APP ============ -->
+<div id="app">
+  <div class="toolbar">
+    <label>Szimulált URL:</label>
+    <input type="text" id="urlInput" placeholder="https://nepfovasvar.hu/" value="https://nepfovasvar.hu/">
+    <button class="go" onclick="loadWidget()">Betöltés</button>
+    <button onclick="resetChat()">🔄 Új chat</button>
+  </div>
+  <div class="presets">
+    <button onclick="setUrl('https://nepfovasvar.hu/')">🏠 Főoldal</button>
+    <button onclick="setUrl('https://nepfovasvar.hu/programok/')">📅 Programok</button>
+    <button onclick="setUrl('https://nepfovasvar.hu/aszf/')">📄 ÁSZF</button>
+    <button onclick="setUrl('https://nepfovasvar.hu/aszf-ajandekjegy/')">🎁 ÁSZF Ajándékjegy</button>
+    <button onclick="setUrl('https://nepfovasvar.hu/aszf-berlet/')">🎫 ÁSZF Bérlet</button>
+    <button onclick="setUrl('https://nepfovasvar.hu/kapcsolat/')">📞 Kapcsolat</button>
+    <button onclick="setUrl('https://nepfovasvar.hu/workshops/')">🎨 Workshopok</button>
+  </div>
+  <iframe id="widgetFrame" class="widget-frame"></iframe>
+  <div class="status">
+    <span id="statusUrl">URL: https://nepfovasvar.hu/</span>
+    <span id="statusTime"></span>
+  </div>
+</div>
+
+<script>
+  // ===== KONFIGURÁCIÓ =====
+  // Változtasd meg ezt a jelszót:
+  const PASSWORD = "tesztelok2025";
+  
+  // A widget base URL — a Lovable published URL:
+  const WIDGET_BASE = "https://your-source-assist.lovable.app/widget";
+  // ========================
+
+  // Password check
+  function checkPassword() {
+    const pw = document.getElementById("pwInput").value;
+    if (pw === PASSWORD) {
+      sessionStorage.setItem("tester_unlocked", "1");
+      showApp();
+    } else {
+      document.getElementById("pwError").style.display = "block";
+    }
+    return false;
+  }
+
+  function showApp() {
+    document.getElementById("gate").style.display = "none";
+    const app = document.getElementById("app");
+    app.style.display = "flex";
+    loadWidget();
+  }
+
+  // Widget loading
+  function loadWidget() {
+    const url = document.getElementById("urlInput").value.trim();
+    const iframe = document.getElementById("widgetFrame");
+    iframe.src = WIDGET_BASE + "?siteUrl=" + encodeURIComponent(url);
+    document.getElementById("statusUrl").textContent = "URL: " + url;
+    document.getElementById("statusTime").textContent = "Betöltve: " + new Date().toLocaleTimeString();
+  }
+
+  function setUrl(url) {
+    document.getElementById("urlInput").value = url;
+    loadWidget();
+  }
+
+  function resetChat() {
+    loadWidget(); // iframe újratöltése törli a chat állapotot
+  }
+
+  // Auto-unlock if already authenticated
+  if (sessionStorage.getItem("tester_unlocked") === "1") {
+    showApp();
+  }
+</script>
+</body>
+</html>
